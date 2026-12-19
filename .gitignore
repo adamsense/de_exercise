@@ -1,0 +1,41 @@
+# Secrets: only the template is committed
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Node and the frontend build
+node_modules/
+frontend/dist/
+*.log
+
+# Local data. The committed snapshot (backend/data/snapshot/, including the four example chats
+# in examples.json.gz) rebuilds the database on setup.
+backend/data/airports.db*
+backend/data/raw/
+*.part
+
+# Run output: traces and eval reports stay on the machine that made them
+traces/
+evals/results/*
+!evals/results/.gitkeep
+
+# Personal Claude Code settings (the skills in .claude/skills/ are committed)
+.claude/settings.local.json
+
+# Editors and OS
+*.tsbuildinfo
+.vscode/
+.idea/
+*.swp
+.DS_Store

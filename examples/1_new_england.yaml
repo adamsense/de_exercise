@@ -1,0 +1,125 @@
+title: New England terminal expansion candidates
+turns:
+  - ask: Which airports in New England are strong candidates for terminal expansion?
+    model:
+      - intake: {intent: new_question, question_type: rank, places: [New England], multi_part: false, wants_live_data: false}
+      - tools: [{name: resolve_places, args: {text: New England}}]
+      - tools: [{name: rank_airports, args: {region: New England}}]
+      - answer:
+          scope: "Covered: the 7 FAA commercial service airports (large, medium and small hubs) in CT, MA, ME, NH, RI and VT. Not covered: non-hub airports, construction cost, land and local politics."
+          paragraphs:
+            - "<b>Boston Logan (BOS, 74.9) leads, followed by Portland, Maine (PWM, 70.1) and Burlington (BTV, 66.1).</b> Bradley (BDL, 63.5), Tweed New Haven (HVN, 62.9), T. F. Green (PVD, 59.8) and Manchester (MHT, 40.9) follow."
+            - "BOS is lifted by revenue quality (97.5) and feasibility (92.7): it has the region's long-haul and international traffic and a large {1:grant history}. Its weak spot is demand growth (41.6), because boardings are only slightly above 2019. PWM ranks second on demand growth (73.7) and a {2:load factor} of 82%, among the fullest flights in the country. BTV combines capacity pressure (73.5) with strong feasibility (91.1)."
+            - "HVN has the highest demand growth possible (100.0) after Avelo's arrival, but {3:no on-time data}, so its capacity pressure uses load factor alone. MHT trails because its boardings are down 19.6% since 2019. The score is a {4:proxy for renovation potential}, not profit."
+          notes:
+            - {text: "FAA AIP grants FY2022 to FY2026, used as a sign that a project can get funded and built.", basis: faa_aip_grants}
+            - {text: "Passengers divided by seats on scheduled flights in 2025, from BTS T-100.", basis: load_factor}
+            - {text: "HVN's carrier does not report to BTS on-time data, so delays are missing and the part uses the remaining metric.", basis: bts_ontime}
+            - {text: "Weights 30 / 35 / 20 / 15 for demand growth, capacity pressure, revenue quality and feasibility; each metric is a percentile among all US commercial airports. You can change the weights in the workspace.", basis: scope}
+          reasoning:
+            understanding: "New England read as CT, MA, ME, NH, RI and VT; large, medium and small hubs only."
+            data_used: "FAA enplanements 2019 and 2025, BTS T-100 2025, BTS on-time 2025, FAA AIP grants FY2022-FY2026."
+            method: "rank_airports: four parts from percentiles against all US commercial airports, weighted 30/35/20/15, computed in code."
+            result: "BOS 74.9, PWM 70.1 and BTV 66.1 are the top three."
+            caveats: "A proxy, not profit. HVN has no delay data. Growth compares 2025 with 2019 only."
+          follow_ups: ["Why is Bradley only fourth?", "Drop Portland and show the rest", "Put more weight on capacity pressure"]
+      - review: {ok: true}
+
+  - ask: Why is Bradley only fourth? It's the only medium hub on the list.
+    model:
+      - intake: {intent: explanation, question_type: rank, places: [Bradley], result_set_id: "$rs:ranking", multi_part: false, wants_live_data: false}
+      - tools: [{name: get_result_set, args: {result_set_id: "$rs:ranking"}}]
+      - answer:
+          scope: "Covered: Bradley's four part scores in the ranking above. Not covered: anything outside the score."
+          paragraphs:
+            - "<b>Bradley (BDL, 63.5) is held back by flat demand and only middling capacity pressure, the two heaviest parts of the score.</b> Its boardings are 1.2% below 2019, so demand growth is 35.7."
+            - "Capacity pressure is 59.4: flights are 80% full, which beats {1:77.4% of US airports}, but its share of late departures is moderate. Where Bradley does shine is revenue quality (89.0) and feasibility (94.3, the best in the region): it is a medium hub with some long-haul and international seats and a solid {2:grant history}."
+            - "Being a medium hub helps, but hub size is one of three revenue-quality metrics, so it can't make up for weak growth. In short, Bradley is a sound airport without the demand that would justify expansion now."
+          notes:
+            - {text: "Bradley's load factor percentile among all US commercial airports.", basis: load_factor}
+            - {text: "FAA AIP grants FY2022 to FY2026.", basis: faa_aip_grants}
+          reasoning:
+            understanding: "Bradley read as BDL in the New England ranking already shown."
+            data_used: "The saved ranking result set; no new data."
+            method: "get_result_set, then the part scores and metric percentiles for BDL."
+            result: "Flat growth (35.7) and middling capacity pressure (59.4) offset strong revenue quality and feasibility."
+            caveats: "Default weights; a heavier feasibility weight would lift BDL."
+          follow_ups: ["Put more weight on feasibility", "Compare Bradley with Boston Logan"]
+      - review: {ok: true}
+
+  - ask: "Portland Jetport's 2025 traffic release (https://portlandjetport.org/news/jetport-sets-all-time-record-for-passenger-traffic-in-2025) says American carried 28% of its passengers. Check it, and use it for Portland's airline concentration if it holds up."
+    decide: accept_all
+    model:
+      - intake: {intent: refinement, question_type: rank, places: [Portland], result_set_id: "$rs:ranking", multi_part: false, wants_live_data: false}
+      - tools:
+          - {name: fetch_url, args: {url: "https://portlandjetport.org/news/jetport-sets-all-time-record-for-passenger-traffic-in-2025"}}
+          - {name: get_airport_metrics, args: {codes: [PWM]}}
+      - tools:
+          - name: propose_override
+            args:
+              iata: PWM
+              metric: top_airline_seat_share
+              value: 0.2801
+              source_url: "https://portlandjetport.org/news/jetport-sets-all-time-record-for-passenger-traffic-in-2025"
+              publisher: Portland International Jetport
+              published: "2026-02-12"
+              quote: "In total nine airlines provided air service to 27 non-stop destinations in 2025 with American Airlines serving the most passengers (726,443) representing 28.01% of all passengers."
+      - answer:
+          scope: "Covered: the Jetport's 2025 release and PWM's airline concentration in the score. Not covered: other PWM metrics."
+          paragraphs:
+            - "<b>The release does say it: American carried 726,443 passengers, 28.01% of the Jetport's 2025 total.</b> Our official figure is lower: the largest airline holds 17% of PWM's seats in BTS T-100."
+            - "The two measure different things. The release counts passengers by marketing airline, while {1:BTS counts seats by operating airline}, so regional flights flown for American may be counted separately. Using the {2:web value} makes PWM look more dependent on one airline, which lowers its feasibility."
+            - "The web value is unverified. Choose whether to use it; the official figure stays in the database either way."
+          notes:
+            - {text: "BTS T-100 2025, largest single operating carrier's share of scheduled seats.", basis: bts_t100}
+            - {text: "Portland International Jetport press release, 12 February 2026.", basis: "web:portlandjetport.org"}
+          reasoning:
+            understanding: "Portland read as PWM (the ranking is New England). The analyst offered a web figure for airline concentration."
+            data_used: "The Jetport's release (fetched), BTS T-100 2025 for the official value."
+            method: "fetch_url to confirm the sentence, then propose_override; nothing changes until the analyst accepts."
+            result: "The page states 28.01%; proposed as PWM's largest-airline share."
+            caveats: "Passengers by marketing airline versus seats by operating airline."
+          follow_ups: ["Drop Portland and show the rest", "Put more weight on capacity pressure"]
+      - review: {ok: true}
+
+  - ask: Drop Portland and show the rest.
+    model:
+      - intake: {intent: refinement, question_type: rank, places: [Portland], result_set_id: "$rs:ranking", multi_part: false, wants_live_data: false}
+      - tools: [{name: refine_ranking, args: {result_set_id: "$rs:ranking", exclude: [PWM]}}]
+      - answer:
+          scope: "Covered: the same New England ranking without PWM. Not covered: anything new; no data was fetched again."
+          paragraphs:
+            - "<b>Without Portland, Boston Logan (BOS, 74.9) leads, and Burlington (BTV, 66.2) moves up to second.</b> Bradley (BDL, 63.5), Tweed New Haven (HVN, 62.9), T. F. Green (PVD, 59.8) and Manchester (MHT, 40.9) follow."
+            - "I read {1:Portland} as Portland, Maine (PWM), because Portland, Oregon isn't in this ranking. The other scores don't change when an airport is dropped, because each one is a {2:percentile against all US airports}, not against this list."
+          notes:
+            - {text: "'Portland' can mean PDX (Oregon) or PWM (Maine); only PWM is in New England.", basis: scope}
+            - {text: "Percentiles are taken among all US commercial airports, so dropping an airport from the list leaves the other scores as they were.", basis: scope}
+          reasoning:
+            understanding: "Portland read as PWM; refine the ranking on screen."
+            data_used: "The saved ranking, with the Jetport web value you accepted."
+            method: "refine_ranking with PWM excluded; scores recomputed in code."
+            result: "BOS 74.9, BTV 66.2 and BDL 63.5 are the top three."
+            caveats: "Same weights and data as before."
+          follow_ups: ["Put more weight on capacity pressure", "Compare Boston Logan and Burlington"]
+      - review: {ok: true}
+
+  - ask: Put more weight on capacity pressure, say 50 instead of 35.
+    model:
+      - intake: {intent: refinement, question_type: rank, places: [], result_set_id: "$rs:ranking", multi_part: false, wants_live_data: false}
+      - tools: [{name: refine_ranking, args: {result_set_id: "$rs:ranking", weights: {capacity_pressure: 50}}}]
+      - answer:
+          scope: "Covered: the same six airports, re-weighted. Not covered: new data."
+          paragraphs:
+            - "<b>The order holds, but the gaps widen: BOS rises to 76.0 and BTV to 67.1, while BDL slips to 62.9 and HVN to 61.2.</b> PVD (59.4) and MHT (41.3) stay at the bottom."
+            - "The airports under the most pressure gain: BOS (82.9) and BTV (73.5) have the region's highest capacity pressure. HVN loses most because its pressure part is the lowest here (49.6) and rests on {1:load factor alone}. The weights are now 30 / 50 / 20 / 15, applied {2:in code with no model call}."
+          notes:
+            - {text: "HVN has no BTS on-time data, so its capacity pressure uses load factor only.", basis: bts_ontime}
+            - {text: "Weights are relative: each part counts by its weight over the sum of the weights. The sliders in the workspace do the same.", basis: scope}
+          reasoning:
+            understanding: "Raise the capacity pressure weight to 50 on the ranking on screen."
+            data_used: "The saved ranking; no new data."
+            method: "refine_ranking with the new weight; scores recomputed in code."
+            result: "Same order; BOS 76.0 and BTV 67.1 gain, BDL and HVN lose."
+            caveats: "Weights are a judgement; the ranking is stable for this change."
+          follow_ups: ["Is there unmet demand at Boston Logan?", "Compare Boston Logan and Burlington"]
+      - review: {ok: true}

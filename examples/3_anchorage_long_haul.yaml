@@ -1,0 +1,71 @@
+title: Anchorage long-haul share
+turns:
+  - ask: What is the percentage of long haul flights out of Anchorage airport?
+    model:
+      - intake: {intent: new_question, question_type: route_share, places: [Anchorage], multi_part: false, wants_live_data: false}
+      - tools: [{name: resolve_places, args: {text: Anchorage}}]
+      - tools: [{name: route_distance_bands, args: {code: ANC}}]
+      - answer:
+          scope: "Covered: scheduled passenger departures from ANC in 2025. Not covered: cargo and charter flights."
+          paragraphs:
+            - "<b>2.8% of Anchorage's 36,053 scheduled passenger departures in 2025 were {1:long-haul}, and they carried 6.2% of its 2,636,013 passengers.</b> Long-haul flights use bigger aircraft, so their share of passengers is higher than their share of flights."
+            - "Most passenger flights from ANC are short: 50% of departures go under 500 miles, mostly within Alaska. The 2,000 to 3,000 mile band, flights to mainland US hubs such as Minneapolis and Chicago, carries 23% of passengers."
+            - "{2:This is passenger service only.} Anchorage is one of the world's largest cargo hubs, and most of its long-haul flights carry freight between Asia and North America. Those flights are not in this data, so this figure says nothing about ANC's cargo traffic."
+          notes:
+            - {text: "Long-haul means over 3,000 miles here. Definitions vary (2,000 to 3,000 miles are common); you can change the cutoff.", basis: scope}
+            - {text: "BTS T-100 segment data, scheduled passenger service (class F), 2025. Cargo and charter flights are not counted.", basis: bts_t100}
+          reasoning:
+            understanding: "Anchorage read as ANC; long-haul as over 3,000 miles."
+            data_used: "BTS T-100 segments, 2025, scheduled passenger flights."
+            method: "route_distance_bands: departures and passengers by distance band, computed in code."
+            result: "2.8% of departures and 6.2% of passengers are long-haul."
+            caveats: "Passenger flights only; ANC's long-haul traffic is mostly cargo."
+          follow_ups: ["Where do the long-haul flights go?", "How big is Anchorage's cargo traffic?", "What if long-haul means over 2,000 miles?"]
+      - review: {ok: true}
+
+  - ask: Where do those long-haul flights go?
+    model:
+      - intake: {intent: explanation, question_type: route_share, places: [Anchorage], result_set_id: "$rs:distance_bands", multi_part: false, wants_live_data: false}
+      - tools: [{name: get_result_set, args: {result_set_id: "$rs:distance_bands"}}]
+      - answer:
+          scope: "Covered: the 999 long-haul passenger departures from ANC in 2025. Not covered: cargo flights."
+          paragraphs:
+            - "<b>Mostly to mainland US hubs just past the 3,000 mile line: Dallas/Fort Worth leads with 376 departures at 3,043 miles.</b> Atlanta (132), Houston (127), Washington Dulles (107), Newark (102) and New York JFK (68) follow."
+            - "Frankfurt is the main international route, with 77 departures at 4,677 miles. Tokyo Haneda and Seoul Incheon appear with only a handful of flights. Several of these routes sit just above the {1:cutoff}, so the long-haul share moves a lot if the cutoff moves."
+          notes:
+            - {text: "Long-haul means over 3,000 miles; DFW at 3,043 miles is just over it.", basis: scope}
+          reasoning:
+            understanding: "Destinations of the long-haul band in the result already shown."
+            data_used: "The saved distance-band result set (BTS T-100 2025)."
+            method: "get_result_set; top long-haul routes by departures."
+            result: "DFW, ATL, IAH, IAD and EWR lead; FRA is the main international route."
+            caveats: "Passenger flights only."
+          follow_ups: ["How big is Anchorage's cargo traffic?", "What are ANC's busiest routes overall?"]
+      - review: {ok: true}
+
+  - ask: Isn't Anchorage a huge cargo hub? That number seems low.
+    model:
+      - intake: {intent: new_question, question_type: route_share, places: [Anchorage], multi_part: false, wants_live_data: false}
+      - tools:
+          - {name: search_documents, args: {query: "historical air cargo activity at ANC transit cargo refueling crew", airports: [ANC], k: 4}}
+          - {name: search_documents, args: {query: "Asia North America air cargo growth annual rate FedEx UPS Polar transfer", airports: [ANC], k: 4}}
+      - answer:
+          scope: "Covered: what the Anchorage forecast study says about its cargo. Not covered: cargo volumes in our database, which has none."
+          paragraphs:
+            - "<b>Yes, and that is exactly why the number is low: our data counts passenger flights only, while most of Anchorage's long-haul traffic is cargo.</b>"
+            - "The airport's {1:forecast study} describes transit cargo, carried on aircraft that land at ANC for refueling or crew relief, and transfer cargo moved between aircraft, with FedEx, UPS and Polar for DHL running large transfer operations there. It ties ANC's cargo to the Asia to North America market, which grew 9.0 percent a year between 1981 and 2007."
+            - "So the long-haul share above answers the question for passenger service only. For cargo, we would need BTS T-100 all-cargo data (class G), which this tool doesn't load."
+          notes:
+            - {text: "Alaska International Airport System, Anchorage Forecast Summary (2012), pages 13, 14 and 26. Older document; volumes have changed since.", basis: anc_forecast_summary}
+          reasoning:
+            understanding: "Whether ANC's low long-haul share reflects its cargo role."
+            data_used: "Document search over the Anchorage forecast summary (2012)."
+            method: "search_documents; quoted passages with page links."
+            result: "ANC's long-haul traffic is mostly cargo, which passenger data leaves out."
+            caveats: "No cargo volumes in the database; the document is from 2012."
+          follow_ups: ["What are ANC's busiest passenger routes?", "Compare ANC with Seattle"]
+      - review: {ok: true}
+
+  - ask: What's the weather going to be in Anchorage tomorrow?
+    model:
+      - intake: {intent: out_of_scope, question_type: other, places: [Anchorage], multi_part: false, wants_live_data: false, decline_reason: "Weather forecasts are outside what I cover: I analyze US airports for investment."}

@@ -1,0 +1,74 @@
+title: SFO unmet demand, and why
+turns:
+  - ask: What is the unmet flight demand in SFO airport and why?
+    model:
+      - intake: {intent: new_question, question_type: demand_gap, places: [SFO], multi_part: false, wants_live_data: false}
+      - tools:
+          - {name: demand_gap_signals, args: {code: SFO}}
+          - {name: search_documents, args: {query: "SFO visual conditions paired arrivals 28L 28R capacity rate", airports: [SFO], k: 4}}
+          - {name: search_documents, args: {query: "SFO capacity rate range instrument weather conditions operations per hour", airports: [SFO], k: 4}}
+      - answer:
+          scope: "Covered: three demand-gap signals for SFO (2019 to 2025) and the FAA's capacity profile of its runways. Not covered: a direct count of travellers who could not fly, which no public data has."
+          paragraphs:
+            - "<b>SFO shows some signs of unmet demand, not strong ones: one of three signals is high.</b> Its flights are 82% full, fuller than {1:89.6% of US airports}. Its late departures (19%) are only middling, at the 45th percentile, and passengers (down 5.0%) and seats (down 5.2%) have moved together since 2019."
+            - "The why is the runways. SFO's two pairs of closely spaced parallel runways allow paired approaches in good weather, giving {2:104 to 107 operations an hour}. When cloud or fog forces instrument approaches, the rate drops to 71 to 74 an hour. So SFO runs full on good days and has little slack when the weather turns, which shows up as full planes rather than as extra delays."
+            - "This is an {3:estimate from proxies}: high load factors can also mean airlines are pricing well, not that travellers are being turned away."
+          notes:
+            - {text: "Load factor percentile among all US commercial airports, BTS T-100 2025. A signal at or above the 75th percentile counts as high.", basis: load_factor}
+            - {text: "FAA Airport Capacity Profile for SFO (2019), pages 4 and 14, for the 28/01 Side-Byes and 28RT In-trail configurations.", basis: faa_sfo_capacity_2019}
+            - {text: "Unmet demand is estimated from load factor, delays and passenger growth against seat growth; it is not measured.", basis: scope}
+          reasoning:
+            understanding: "SFO; unmet demand read as the demand-gap signals, the why from documents."
+            data_used: "BTS T-100 2019 and 2025, BTS on-time 2025, FAA SFO capacity profile (2019)."
+            method: "demand_gap_signals computes the signals and percentiles in code; search_documents for the why."
+            result: "Some signs: load factor is high (89.6th percentile); delays and growth gap are not."
+            caveats: "Proxies, not a count. The capacity profile is from 2019."
+          follow_ups: ["How does SFO compare with Oakland and San Jose?", "Rank the West Coast airports"]
+      - review: {ok: true}
+
+  - ask: How does it compare with Oakland and San Jose?
+    model:
+      - intake: {intent: new_question, question_type: compare, places: [SFO, Oakland, San Jose], multi_part: false, wants_live_data: false}
+      - tools: [{name: compare_airports, args: {codes: [SFO, OAK, SJC]}}]
+      - answer:
+          scope: "Covered: SFO, Oakland (OAK) and San Jose (SJC) in 2025. Not covered: Sacramento and other Northern California airports."
+          paragraphs:
+            - "<b>SFO is the only one of the three under real pressure: capacity pressure is 67.4 at SFO, 47.4 at OAK and 31.7 at SJC.</b> SFO's flights are 82% full, against 73% at OAK and 74% at SJC."
+            - "The trends point the same way. SFO is back to 94.5% of its 2019 boardings, while OAK is at 69.1% and SJC at 68.4%. If Bay Area travellers can't get on SFO flights, they are not showing up at the other two airports yet. SFO also has far more traffic, with 26,251,850 boardings in 2025 against 4,532,494 at OAK and 5,257,421 at SJC, so the comparison uses {1:rates}."
+          notes:
+            - {text: "Load factor (BTS T-100 2025) and late departures (BTS on-time 2025, largest US carriers only).", basis: bts_t100}
+          reasoning:
+            understanding: "Oakland as OAK, San Jose as SJC, compared with SFO."
+            data_used: "BTS T-100 2025, BTS on-time 2025, FAA enplanements 2019-2025."
+            method: "compare_airports: capacity pressure, load factor, delays and boardings indexed to 2019."
+            result: "SFO 67.4, OAK 47.4, SJC 31.7 on capacity pressure."
+            caveats: "Airline-side proxies; no airport capacity counts."
+          follow_ups: ["Rank the West Coast airports, then check the top one for unmet demand"]
+      - review: {ok: true}
+
+  - ask: Rank the West Coast airports, then check whether the top one has unmet demand.
+    model:
+      - intake: {intent: new_question, question_type: rank, places: [West Coast], multi_part: true, wants_live_data: false}
+      - plan: {steps: ["Rank West Coast airports (CA, OR, WA)", "Check demand-gap signals at the top-ranked airport, and look for documents on why"], playbooks: [rank-candidates, demand-gap-analysis]}
+      - tools: [{name: rank_airports, args: {region: West Coast, top_n: 10}}]
+      - tools:
+          - {name: demand_gap_signals, args: {code: SEA}}
+          - {name: search_documents, args: {query: "Seattle-Tacoma SEA runway terminal capacity constraints", airports: [SEA], k: 3}}
+      - answer:
+          scope: "Covered: large, medium and small hubs in CA, OR and WA, then demand-gap signals at the leader. Not covered: why Seattle is constrained, since no document in the library covers SEA."
+          paragraphs:
+            - "<b>Seattle-Tacoma (SEA, 71.9) leads the West Coast, ahead of San Diego (SAN, 70.0) and Fresno (FAT, 68.5), and it shows some signs of unmet demand.</b> SEA leads on revenue quality (96.7) and capacity pressure (78.9). SAN is close behind on both, and FAT ranks on fast growth (88.9) with lower pressure."
+            - "At SEA, flights are 82% full ({1:88th percentile}), the one high signal. Late departures (21%, 70th percentile) are just below the high mark, and seats (up 3.9%) have grown faster than passengers (up 1.9%) since 2019, so airlines have added room. SFO is fifth (64.6)."
+            - "I found {2:no document on SEA}, so the why behind its pressure is unsourced here. The ranking uses the default {3:weights} and is a proxy for renovation potential, not profit."
+          notes:
+            - {text: "Load factor percentile among all US commercial airports; 75th or above counts as high.", basis: load_factor}
+            - {text: "Document search returned only general FAA capacity material, nothing specific to SEA.", basis: scope}
+            - {text: "30 / 35 / 20 / 15 for demand growth, capacity pressure, revenue quality and feasibility; growth is 2019 to 2025.", basis: scope}
+          reasoning:
+            understanding: "Two steps: rank the West Coast (CA, OR, WA), then the demand gap at the top airport."
+            data_used: "FAA enplanements, BTS T-100, BTS on-time, FAA AIP grants; document library."
+            method: "Planner chained rank-candidates and demand-gap-analysis; rank_airports, then demand_gap_signals for SEA."
+            result: "SEA 71.9 leads; some demand-gap signals (load factor high)."
+            caveats: "No SEA documents; proxies only."
+          follow_ups: ["Compare SEA and SAN", "Put more weight on demand growth"]
+      - review: {ok: true}

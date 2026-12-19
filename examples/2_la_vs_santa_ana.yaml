@@ -1,0 +1,68 @@
+title: LA vs Santa Ana congestion
+turns:
+  - ask: Compare LA and Santa Ana airport congestion levels.
+    model:
+      - intake: {intent: new_question, question_type: compare, places: [LA, Santa Ana], multi_part: false, wants_live_data: false}
+      - tools: [{name: resolve_places, args: {text: LA}}, {name: resolve_places, args: {text: Santa Ana}}]
+      - tools: [{name: compare_airports, args: {codes: [LAX, SNA]}}]
+      - answer:
+          scope: "Covered: LAX and SNA (John Wayne) congestion in 2025. Not covered: Burbank, Long Beach and Ontario, the other LA-area airports."
+          paragraphs:
+            - "<b>They are about equally congested: capacity pressure is 61.0 at LAX and 60.4 at SNA, on different evidence.</b> LAX flights are fuller (82% of seats filled against 80%), while SNA has more late departures (19% against 18%) and longer average delays (15.2 against 13.8 minutes)."
+            - "The trend is what separates them. LAX is still at 85.0% of its 2019 boardings, while SNA is at 107.1%, above its pre-pandemic level. LAX is far bigger, with 36,497,303 boardings in 2025 against 5,521,729 at SNA, so the comparison uses {1:rates}, not totals."
+            - "I read {2:LA} as LAX. On the overall investment score, SNA (64.4) edges LAX (62.0) because its demand is growing, while LAX leads on revenue quality."
+          notes:
+            - {text: "Load factor is passengers over seats (BTS T-100 2025). Delays are departures 15 or more minutes late (BTS on-time 2025), which covers the largest US carriers only.", basis: bts_ontime}
+            - {text: "'LA' can also mean Burbank (BUR), Long Beach (LGB) or Ontario (ONT).", basis: scope}
+          reasoning:
+            understanding: "LA read as LAX; Santa Ana as SNA (John Wayne)."
+            data_used: "BTS T-100 2025, BTS on-time 2025, FAA enplanements 2019-2025."
+            method: "compare_airports: capacity pressure part, its metrics, and boardings indexed to 2019."
+            result: "Capacity pressure 61.0 (LAX) and 60.4 (SNA); LAX fuller, SNA later."
+            caveats: "On-time data covers reporting carriers only. Congestion here is airline-side, not runway or terminal counts."
+          follow_ups: ["Why can't Santa Ana just grow?", "Add Burbank and Long Beach to the comparison", "Where is LAX's runway capacity limit?"]
+      - review: {ok: true}
+
+  - ask: SNA is above 2019 levels. Why can't it just grow to meet demand?
+    model:
+      - intake: {intent: new_question, question_type: lookup, places: [SNA], multi_part: false, wants_live_data: false}
+      - tools:
+          - {name: search_documents, args: {query: "John Wayne Airport settlement agreement limits passengers departures loading bridges", airports: [SNA], k: 4}}
+          - {name: search_documents, args: {query: "John Wayne Airport overview acres runways length", airports: [SNA], k: 2}}
+      - answer:
+          scope: "Covered: the limits in the John Wayne Airport settlement agreement, from a 2014 County of Orange presentation. Not covered: changes after 2014."
+          paragraphs:
+            - "<b>SNA's growth is capped by a legal agreement, not only by demand: a 1985 settlement with Newport Beach and local groups limits its passengers, daily departures and gates.</b>"
+            - "The original agreement {1:limited service to 8.4 million annual passengers} and capped terminal size and loading bridges. A 2003 amendment raised the cap to 10.8 MAP (million annual passengers) and allowed 20 loading bridges instead of 14. The airport is also physically small: {2:503 acres and a 5,700-foot commercial runway}, hemmed in by Costa Mesa, Irvine and Newport Beach."
+            - "So SNA's rising use and its delays point to demand that the cap may not let it serve. Expansion there is a legal and political question before it is a construction one, which the investment score does not capture."
+          notes:
+            - {text: "County of Orange, John Wayne Airport Settlement Agreement Amendment presentation, August 2014, page 6. Caps may have changed since.", basis: sna_settlement_2014}
+            - {text: "Same presentation, page 2.", basis: sna_settlement_2014}
+          reasoning:
+            understanding: "Why SNA can't grow freely, given its growth since 2019."
+            data_used: "Document search over the John Wayne Airport settlement presentation (2014)."
+            method: "search_documents, two queries; quoted passages with page links."
+            result: "A 1985 settlement agreement caps passengers, departures and loading bridges."
+            caveats: "The source is from 2014; check the current agreement before relying on the cap figures."
+          follow_ups: ["Add Burbank and Long Beach to the comparison", "Rank all West Coast airports"]
+      - review: {ok: true}
+
+  - ask: Add Burbank and Long Beach to the comparison.
+    model:
+      - intake: {intent: new_question, question_type: compare, places: [Burbank, Long Beach, LAX, SNA], multi_part: false, wants_live_data: false}
+      - tools: [{name: compare_airports, args: {codes: [LAX, SNA, BUR, LGB]}}]
+      - answer:
+          scope: "Covered: LAX, SNA, Burbank (BUR) and Long Beach (LGB) in 2025. Not covered: Ontario (ONT)."
+          paragraphs:
+            - "<b>Burbank and Long Beach are much less congested: capacity pressure is 32.6 at BUR and 24.6 at LGB, against 61.0 at LAX and 60.4 at SNA.</b> Their flights are about 71% full, and LGB has the fewest late departures (16%)."
+            - "All three smaller airports are above 2019 (BUR 107.7%, LGB 106.6%, SNA 107.1%), while LAX is at 85.0%. On the overall score, SNA (64.4) and LAX (62.0) lead BUR (49.9) and LGB (43.3). The {1:delay figures} cover reporting carriers only."
+          notes:
+            - {text: "Departures 15 or more minutes late, BTS on-time 2025, largest US carriers only.", basis: bts_ontime}
+          reasoning:
+            understanding: "Add BUR and LGB to the LAX and SNA comparison."
+            data_used: "BTS T-100 2025, BTS on-time 2025, FAA enplanements 2019-2025."
+            method: "compare_airports with four airports."
+            result: "LAX and SNA are the congested pair; BUR and LGB have room."
+            caveats: "Airline-side congestion proxies only."
+          follow_ups: ["Is there unmet demand at SNA?", "Rank all West Coast airports"]
+      - review: {ok: true}
